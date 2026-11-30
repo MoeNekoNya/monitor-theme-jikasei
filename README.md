@@ -4,6 +4,8 @@
 
 CF-Server-Monitor 的第三方主题。保留 Jikasei 原有的六种服务器卡片、概览统计、分组筛选与详情图表，并适配 CFSM 的 REST API 和 WebSocket。主题为纯静态前端，不包含地球地图组件。
 
+https://jikasei.monitor-themes.pages.dev/
+
 ## 安装
 
 首次安装需从 Releases 下载 theme.tar.gz 上传至探针后台，后续可在主题卡片上点击从 GitHub 更新。
