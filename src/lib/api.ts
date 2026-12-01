@@ -63,6 +63,7 @@ export type Node = {
   expires_in?:number|null
   show_expire?:boolean
   traffic_limit:number
+  traffic_base?:number
   traffic_mode:string
   traffic_reset_day:number
   total_rx:number
@@ -87,6 +88,7 @@ export class ApiError extends Error {
 
 const GET_ALLOW=new Set(["/api/config","/api/servers","/api/server","/api/history/all"])
 const POST_ALLOW=new Set(["/api/theme_options"])
+export const API_TIMEOUTS={fast:12_000,slow:30_000}
 const JWT_KEY="jwt_token"
 const VERIFIED_KEY_PREFIX="cfsm:turnstile:"
 const MAX_RECONNECTS=8
@@ -137,16 +139,43 @@ async function rawRequest<T>(path:string,init:RequestInit={},turnstileToken?:str
   const headers=authHeaders(init.headers)
   if(init.body!==undefined&&!headers.has("Content-Type"))headers.set("Content-Type","application/json")
   if(turnstileToken)headers.set("X-Turnstile-Token",turnstileToken)
-  const response=await fetch(url.toString(),{...init,method,headers,credentials:"include"})
-  const body=await response.text()
-  let data:any=null
-  if(body){try{data=JSON.parse(body)}catch{data={message:body}}}
-  if(response.status===401){
-    authFailure()
-    throw new ApiError(401,data?.error||data?.message||"需要登录或访问权限")
+
+  // Keep the timeout active through response.text(): a proxy can return headers
+  // and then leave the response body open forever.
+  const controller=new AbortController()
+  const budget=url.pathname==="/api/history/all"?API_TIMEOUTS.slow:API_TIMEOUTS.fast
+  let timedOut=false,cancelled=false
+  const timer=setTimeout(()=>{timedOut=true;controller.abort()},budget)
+  const onAbort=()=>{cancelled=true;controller.abort()}
+  if(init.signal){
+    if(init.signal.aborted)onAbort()
+    else init.signal.addEventListener("abort",onAbort,{once:true})
   }
-  if(!response.ok)throw new ApiError(response.status,data?.error||data?.message||("HTTP "+response.status))
-  return data as T
+  try{
+    const response=await fetch(url.toString(),{...init,method,headers,credentials:"include",signal:controller.signal})
+    const body=await response.text()
+    let data:any=null
+    if(body){
+      try{data=JSON.parse(body)}
+      catch{
+        if(response.ok)throw new ApiError(502,"服务器响应不是合法的 JSON")
+        data={message:body}
+      }
+    }
+    if(response.status===401){
+      authFailure()
+      throw new ApiError(401,data?.error||data?.message||"需要登录或访问权限")
+    }
+    if(!response.ok)throw new ApiError(response.status,data?.error||data?.message||("HTTP "+response.status))
+    return data as T
+  }catch(error){
+    if(cancelled)throw error
+    if(timedOut)throw new ApiError(408,"请求超时（服务器没有及时响应）")
+    throw error
+  }finally{
+    clearTimeout(timer)
+    init.signal?.removeEventListener("abort",onAbort)
+  }
 }
 function loadTurnstileSdk():Promise<void> {
   if((window as any).turnstile)return Promise.resolve()
@@ -307,7 +336,7 @@ export function toNode(server:CfsmServer,sysConfig:SysConfig={}):Node {
     // Keep a real database expiry date visible even when a legacy sysConfig omitted show_expire.
     // An empty date remains "无期限"; the card-level switch only controls date-less placeholders.
     show_expire:showExpire||expiryDate!==null,
-    traffic_limit:parseTrafficLimit(server.traffic_limit),traffic_mode:trafficMode,
+    traffic_limit:parseTrafficLimit(server.traffic_limit),traffic_base:number(server.traffic_base)===1000?1000:1024,traffic_mode:trafficMode,
     traffic_reset_day:number(server.reset_day),total_rx:number(server.net_rx),total_tx:number(server.net_tx),
     month_rx:monthlyIn,month_tx:monthlyOut,month_used:used,month_start:"",
     day_rx:monthlyIn,day_tx:monthlyOut,

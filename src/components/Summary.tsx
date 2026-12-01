@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { DetailScroll } from "@/components/DetailScroll"
 import { speedHistory, type Node, type ServerStats } from "@/lib/api"
-import { bytes, rate } from "@/lib/format"
+import { baseOf, bytes, rate } from "@/lib/format"
 import { useFx } from "@/lib/fx"
 import { BUDGET_ROWS, budgetOf, cny, fxNote, type BudgetItem } from "@/lib/money"
 import { summarize, type Fleet } from "@/lib/summary"
@@ -368,7 +368,7 @@ function TrafficDetail({ nodes }: { nodes: Node[] }) {
           <span key={node.cfsmId} className="block border-b px-2.5 py-1.5 last:border-0">
             <span className="flex min-w-0 items-baseline justify-between gap-3">
               <span className="min-w-0 truncate font-medium">{node.name}</span>
-              <span className="tnum shrink-0 text-muted-foreground">↓ {bytes(node.month_rx)} ↑ {bytes(node.month_tx)}</span>
+              <span className="tnum shrink-0 text-muted-foreground">↓ {bytes(node.month_rx, undefined, baseOf(node))} ↑ {bytes(node.month_tx, undefined, baseOf(node))}</span>
             </span>
             <span className="tnum mt-1 block text-muted-foreground">
               当前速率　↓ {node.metrics ? rate(node.metrics.net_rx) : "—"}　↑ {node.metrics ? rate(node.metrics.net_tx) : "—"}

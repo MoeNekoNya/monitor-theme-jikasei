@@ -24,13 +24,15 @@ const expiryDate=`${expiryBase.getUTCFullYear()}-${String(expiryBase.getUTCMonth
 const cfsmServer={
   id:"11111111-2222-4333-8444-555555555555",name:"CFSM test",last_updated:Date.now(),
   is_hidden:"0",sort_order:1,price:"90.00",currency:"¥",billing_cycle:"quarter",
-  expire_date:expiryDate,traffic_limit:"100",traffic_calc_type:"dl",
+  expire_date:expiryDate,traffic_limit:"100",traffic_base:1000,traffic_calc_type:"dl",
   net_rx_monthly:2*GiB,net_tx_monthly:5*GiB,net_rx:3*GiB,net_tx:6*GiB,
   net_in_speed:0,net_out_speed:0,ram_total:0,ram_used:0,swap_total:0,swap_used:0,
   disk_total:0,disk_used:0,cpu_cores:0
 }
 const mappedDl=toNode(cfsmServer,{show_price:true,show_expire:true})
 assert.equal(mappedDl.traffic_limit,100*GiB,"server card quota converted from GB to bytes")
+assert.equal(mappedDl.traffic_base,1000,"Hub 1.6.0 traffic_base is preserved for node-level formatting")
+assert.equal(toNode({...cfsmServer,traffic_base:undefined}).traffic_base,1024,"older hubs default to binary units")
 assert.equal(mappedDl.month_used,2*GiB,"dl meters monthly download only")
 assert.equal(mappedDl.currency,"CNY","CFSM ¥ is normalized to ISO CNY for the budget calculator")
 assert.equal(mappedDl.billing_cycle,"quarter","CFSM billing cycle passes through")
