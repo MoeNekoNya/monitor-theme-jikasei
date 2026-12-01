@@ -1,7 +1,7 @@
 {
   "name": "monitor-theme-jikasei",
   "private": true,
-  "version": "1.38.0-cfsm.1",
+  "version": "1.38.0-cfsm.2",
   "type": "module",
   "scripts": {
     "dev": "vite",

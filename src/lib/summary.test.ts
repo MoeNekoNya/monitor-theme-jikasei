@@ -1,7 +1,7 @@
 // 概览卡片的合计口径：全站加总、掉线的机器不贡献速率、最忙的那台按 CPU 占用选。
 // 跑法同另外两个：`npm test`（Node 自己剥类型，不需要 runner）。
 // 没有任何东西 import 它，所以不进 bundle。
-import { summarize, type Fleet } from "./summary.ts"
+import { summarize, withServerSnapshotStats, type Fleet } from "./summary.ts"
 import type { Node } from "./api.ts"
 
 let failed = 0
@@ -54,6 +54,16 @@ eq([fleet.dayRx, fleet.dayTx], [GB, GB / 2], "今日流量只加 day_rx/day_tx")
 eq([fleet.totalRx, fleet.totalTx], [3 * TB, 5 * TB], "累计流量含掉线机器")
 eq([fleet.netRx, fleet.netTx], [512 * 1024, 128 * 1024], "速率只算在线且有指标的节点")
 eq(fleet.busiest, { name: "节点1", cpu: 12.5 }, "最忙节点：掉线的 99% 不参选")
+
+// /api/servers 的 globalSpeed* 是首次快照，不应覆盖 WebSocket 更新后的节点速率总和。
+const withOldSnapshot = withServerSnapshotStats(fleet, {
+  total: 5, online: 5, offline: 0,
+  globalSpeedIn: 2 * 1024 ** 2, globalSpeedOut: 1.4 * 1024 ** 2,
+  globalNetRx: 8 * TB, globalNetTx: 9 * TB,
+})
+eq([withOldSnapshot.total, withOldSnapshot.online, withOldSnapshot.offline], [5, 5, 0], "节点计数仍采用后端快照")
+eq([withOldSnapshot.netRx, withOldSnapshot.netTx], [fleet.netRx, fleet.netTx], "实时网速不能被旧快照覆盖")
+eq([withOldSnapshot.totalRx, withOldSnapshot.totalTx], [8 * TB, 9 * TB], "累计流量仍采用后端快照")
 
 // 并列时留先出现的那台（列表顺序是站长的偏好，不在主题里替他重排）。
 const tied = summarize([

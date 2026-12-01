@@ -7,7 +7,7 @@ import { speedHistory, type Node, type ServerStats } from "@/lib/api"
 import { baseOf, bytes, rate } from "@/lib/format"
 import { useFx } from "@/lib/fx"
 import { BUDGET_ROWS, budgetOf, cny, fxNote, type BudgetItem } from "@/lib/money"
-import { summarize, type Fleet } from "@/lib/summary"
+import { summarize, withServerSnapshotStats, type Fleet } from "@/lib/summary"
 
 /**
  * 列表页顶上那行概览卡片，两副面孔（主题设置的「列表页顶部」里选）：
@@ -413,7 +413,7 @@ function BusiestBlock({ fleet }: { fleet: Fleet }) {
 
 export function SummaryCards({ nodes, group, finance = false, searching = false, stats }: { nodes: Node[]; group: string | null; finance?: boolean; searching?: boolean; stats?: ServerStats }) {
   const computedFleet = summarize(nodes)
-  const fleet = { ...computedFleet, total: stats?.total ?? computedFleet.total, online: stats?.online ?? computedFleet.online, offline: stats?.offline ?? computedFleet.offline, netRx: stats?.globalSpeedIn ?? computedFleet.netRx, netTx: stats?.globalSpeedOut ?? computedFleet.netTx, totalRx: stats?.globalNetRx ?? computedFleet.totalRx, totalTx: stats?.globalNetTx ?? computedFleet.totalTx }
+  const fleet = withServerSnapshotStats(computedFleet, stats)
   // 每日汇率（lib/fx.ts）：新鲜缓存 ∪ 内置表起步，拉到新的在后台无缝换上——只调一次，
   // 两个数（budget 与 note）共用同一份快照，文案与数字不许说岔。
   const fx = useFx()
