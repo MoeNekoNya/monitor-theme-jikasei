@@ -9,9 +9,11 @@
 import { spawnSync } from "node:child_process"
 
 const files = [
+  // The CFSM port keeps the calendar helpers in format.ts and exercises them
+  // through both the formatter and server-to-node adapter tests. The upstream
+  // today-traffic module is intentionally not part of this fork.
   "src/lib/format.test.ts",
-  "src/lib/money.test.ts",
-  "src/lib/today-traffic.test.ts",
+  "src/lib/api.test.ts",
 ]
 for (const file of files) {
   const r = spawnSync(process.execPath, [file], {
