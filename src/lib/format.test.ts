@@ -31,6 +31,9 @@ eq(bytes(1024, 1), "1.0 KB", "digits 覆盖默认档位")
 eq(bytes(1023.6), "1.00 KB", "1023.6 B 四舍五入后进位，不印 1024 B")
 eq(bytes(1048575), "1.00 MB", "1048575 B 不印 1024 KB")
 eq(bytes(1023.4), "1023 B", "没顶到 1024 就留在原档")
+eq(bytes(1000, undefined, 1000), "1.00 KB", "Hub 1.6.0 千进制显示")
+eq(bytes(Infinity), "0 B", "Infinity 不污染流量展示")
+eq(pair(1_000_000, 10_000_000, 1000), "1.00 / 10.00 MB", "Hub 1.6.0 千进制容量配对")
 eq(axisBytes(1048575), "1 MB", "axisBytes 同样进位（轴刻度用它）")
 
 // pair: one unit when both sides share it, two when they do not.

@@ -1,6 +1,9 @@
 const UNITS = ["B", "KB", "MB", "GB", "TB", "PB"]
 
-const unitOf = (n: number) => Math.min(Math.floor(Math.log(n) / Math.log(1024)), UNITS.length - 1)
+const unitOf = (n: number, base = 1024) => Math.min(Math.floor(Math.log(n) / Math.log(base)), UNITS.length - 1)
+
+/** The provider's GB convention for this node (Hub 1.6.0+). */
+export const baseOf = (node: { traffic_base?: number }) => node.traffic_base === 1000 ? 1000 : 1024
 
 /**
  * 1024-based, as VPS dashboards and `df` report bytes, but labelled MB/GB the way
@@ -11,19 +14,20 @@ const unitOf = (n: number) => Math.min(Math.floor(Math.log(n) / Math.log(1024)),
  * card's lines in an ellipsis on a four-column grid; a pair sharing a unit
  * recovers them through pair() below.
  */
-export function bytes(n: number, digits?: number): string {
+export function bytes(n: number, digits?: number, base = 1024): string {
   // `< 1` rather than `< 0`: a fraction of a byte puts `unitOf` at -1 and prints
   // "512 undefined".
-  if (!n || n < 1) return "0 B"
-  let i = unitOf(n)
-  let v = n / 1024 ** i
+  if (!Number.isFinite(n) || n < 1) return "0 B"
+  const b = base === 1000 ? 1000 : 1024
+  let i = unitOf(n, b)
+  let v = n / b ** i
   const places = () => (i === 0 ? 0 : (digits ?? (v >= 100 ? 0 : v >= 10 ? 1 : 2)))
   // 四舍五入之后可能正好顶到 1024（1023.6 B → 「1024 B」、1048575 B → 「1024 KB」）：
   // 数值与单位对不上，读起来是个坏数。顶到就升一档重算；PB 是最后一档，原地印。
   // （rate() 早就有这条进位规则，bytes / axisBytes 是后补的 —— 2026-11-06。）
-  if (Number(v.toFixed(places())) >= 1024 && i < UNITS.length - 1) {
+  if (Number(v.toFixed(places())) >= b && i < UNITS.length - 1) {
     i += 1
-    v = n / 1024 ** i
+    v = n / b ** i
   }
   return `${v.toFixed(places())} ${UNITS[i]}`
 }
@@ -39,17 +43,20 @@ export function bytes(n: number, digits?: number): string {
  * （`Math.log(0.5)/Math.log(1024)` 向下取整），`UNITS[-1]` 是 undefined —— 早先
  * `pair(0.5, 0.9)` 印的是「512.00 / 921.60 undefined」，这里要求两侧都真的落在某一档里。
  */
-export function pair(used: number, total: number): string {
-  const unit = used > 0 && total > 0 && unitOf(used) === unitOf(total) ? unitOf(total) : -1
+export function pair(used: number, total: number, base = 1024): string {
+  const u0 = Number.isFinite(used) && used > 0 ? used : 0
+  const t0 = Number.isFinite(total) && total > 0 ? total : 0
+  const b = base === 1000 ? 1000 : 1024
+  const unit = u0 > 0 && t0 > 0 && unitOf(u0, b) === unitOf(t0, b) ? unitOf(t0, b) : -1
   if (unit >= 0) {
-    const f = (n: number, power: number) => (n / 1024 ** power).toFixed(power === 0 ? 0 : 2)
-    if (Number(f(total, unit)) >= 1024 && unit < UNITS.length - 1) {
+    const f = (n: number, power: number) => (n / b ** power).toFixed(power === 0 ? 0 : 2)
+    if (Number(f(t0, unit)) >= b && unit < UNITS.length - 1) {
       const next = unit + 1
-      return `${f(used, next)} / ${f(total, next)} ${UNITS[next]}`
+      return `${f(u0, next)} / ${f(t0, next)} ${UNITS[next]}`
     }
-    return `${f(used, unit)} / ${f(total, unit)} ${UNITS[unit]}`
+    return `${f(u0, unit)} / ${f(t0, unit)} ${UNITS[unit]}`
   }
-  return `${bytes(used)} / ${bytes(total)}`
+  return `${bytes(u0, undefined, b)} / ${bytes(t0, undefined, b)}`
 }
 
 /**
@@ -84,7 +91,7 @@ export function axisBytes(v: number): string {
  */
 export function rate(n: number): string {
   // `< 1` for the same reason as bytes(): a fraction of a byte puts unitOf at -1.
-  if (!n || n < 1) return "0 B/s"
+  if (!Number.isFinite(n) || n < 1) return "0 B/s"
   let i = unitOf(n)
   let v = n / 1024 ** i
   // `i < UNITS.length - 1`：进位不能越过 PB —— 一份离谱的大数（Infinity、1e30）会

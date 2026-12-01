@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Country, cycleText, deployed, expiryText, offlineSeconds, priceText, RemarkChips } from "@/components/NodeCard"
 import { api, type Node } from "@/lib/api"
 import {
-  axisBytes, axisTop, bytes, despike, cpuName, osName, rate, uptime,
+  axisBytes, axisTop, baseOf, bytes, despike, cpuName, osName, rate, uptime,
 } from "@/lib/format"
 import { hasDetailRemarks, remarkChips } from "@/lib/notes"
 import { remarksOnCards, type RemarkPlacement } from "@/lib/site-settings"
@@ -433,7 +433,7 @@ export function NodeDetail({ node, embedded = false, onOpenDetail, historyDays, 
           value={node.cpu_name ? `${cpuName(node.cpu_name)} × ${node.cpu_cores}` : `${node.cpu_cores} 核`}
         />
         <Fact label="内存 / 硬盘" value={`${bytes(node.mem_total)} / ${bytes(node.disk_total)}`} />
-        <Fact label="本月流量" value={`↓ ${bytes(node.day_rx)} · ↑ ${bytes(node.day_tx)}`} />
+        <Fact label="本月流量" value={`↓ ${bytes(node.day_rx, undefined, baseOf(node))} · ↑ ${bytes(node.day_tx, undefined, baseOf(node))}`} />
         {/* 第三行收尾三格：在线时间 → 价格 → 到期。
             「在线时间」取代原先标题行上那枚状态徽章；「价格」「到期」是 2026-10-30 从
             「经典 / 延迟」两档右上角那枚 ⓘ 浮层搬来的（浮层撤掉之后它们只剩这一处），
