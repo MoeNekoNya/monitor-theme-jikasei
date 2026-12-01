@@ -64,3 +64,32 @@ export function summarize(nodes: Node[]): Fleet {
   fleet.offline = fleet.total - fleet.online
   return fleet
 }
+
+
+/**
+ * The /api/servers aggregate is a one-time snapshot. Counts and cumulative
+ * transfer totals can use it, but globalSpeedIn/globalSpeedOut go stale as soon
+ * as live WebSocket samples arrive. Always keep netRx/netTx from summarize(),
+ * which is rebuilt from the current node metrics on every live update.
+ */
+export function withServerSnapshotStats(
+  fleet: Fleet,
+  stats?: {
+    total?: number
+    online?: number
+    offline?: number
+    globalSpeedIn?: number
+    globalSpeedOut?: number
+    globalNetRx?: number
+    globalNetTx?: number
+  },
+): Fleet {
+  return {
+    ...fleet,
+    total: stats?.total ?? fleet.total,
+    online: stats?.online ?? fleet.online,
+    offline: stats?.offline ?? fleet.offline,
+    totalRx: stats?.globalNetRx ?? fleet.totalRx,
+    totalTx: stats?.globalNetTx ?? fleet.totalTx,
+  }
+}
